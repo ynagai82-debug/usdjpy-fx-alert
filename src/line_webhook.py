@@ -45,6 +45,12 @@ def webhook():
     for event in data.get("events", []):
         print("EVENT TYPE:", event.get("type"), flush=True)
 
+        source = event.get("source", {})
+        user_id = source.get("userId")
+
+        if user_id:
+            print("LINE USER ID:", user_id, flush=True)
+
     return "OK", 200
 
 
