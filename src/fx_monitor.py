@@ -1,4 +1,3 @@
-
 import os
 import json
 import requests
@@ -91,18 +90,92 @@ def save_state(state):
 
 def send_pending_notification(state):
 
-    message = state.get("pending_notification")
+    now = datetime.now(ZoneInfo("Asia/Tokyo"))
+    current_month = now.strftime("%Y-%m")
 
-    if not message:
+    queue = state.get("pending_notifications") or []
+
+    # 旧形式の通知を新形式に変換
+    old_message = state.get("pending_notification")
+
+    if old_message:
+        if "BUY SIGNAL" in old_message:
+            queue.append({
+                "type": "buy",
+                "message": old_message
+            })
+        else:
+            queue.append({
+                "type": "exit",
+                "message": old_message
+            })
+
+        state["pending_notification"] = None
+
+    # キュー内の古い文字列形式も変換
+    converted_queue = []
+
+    for item in queue:
+        if isinstance(item, str):
+            if "BUY SIGNAL" in item:
+                converted_queue.append({
+                    "type": "buy",
+                    "message": item
+                })
+            else:
+                converted_queue.append({
+                    "type": "exit",
+                    "message": item
+                })
+        elif isinstance(item, dict):
+            converted_queue.append(item)
+
+    queue = converted_queue
+
+    # 月が変わったらBUY通知だけ破棄
+    if state.get("line_month") != current_month:
+
+        queue = [
+            item for item in queue
+            if item.get("type") == "exit"
+        ]
+
+        state["line_month"] = current_month
+        state["line_monthly_count"] = 0
+
+    count = state.get("line_monthly_count", 0)
+
+    state["pending_notifications"] = queue
+
+    # 日本時間08:00〜15:59のみ送信
+    if not (8 <= now.hour < 16):
+        save_state(state)
+        print("通知時間外のためLINE送信を保留します")
         return
 
-    send_line_message(message)
+    # 月100通まで、1回の監視につき最大1通
+    if queue and count < 100:
 
-    state["pending_notification"] = None
+        notification = queue[0]
+        message = notification["message"]
+
+        send_line_message(message)
+
+        # 送信成功後にキューから削除
+        queue.pop(0)
+        count += 1
+
+        state["pending_notifications"] = queue
+        state["line_monthly_count"] = count
+
+        save_state(state)
+
+        print("LINE送信成功:", count, "/ 100")
+
+    if count >= 100:
+        print("月間LINE送信上限100通に到達しました")
+
     save_state(state)
-
-    print("保留中のLINE通知を送信しました")
-
 
 # ===== 仮想取引の記録 =====
 
@@ -357,10 +430,13 @@ def main():
             state["last_processed_time"] = (
                 latest["Time"].strftime("%Y-%m-%d %H:%M:%S")
             )
-            state["pending_notification"] = message
-            save_state(state)
+            state.setdefault("pending_notifications", []).append({
+                "type": "exit",
+                "message": message
+            })
+            state["pending_notification"] = None
 
-            send_pending_notification(state)
+                        save_state(state)
 
             print("仮想決済:", reason)
             print("損益:", f"{profit:+,.0f}円")
@@ -446,10 +522,15 @@ def main():
 
     state["position"] = position
     state["last_processed_time"] = signal_time
-    state["pending_notification"] = message
+    state.setdefault("pending_notifications", []).append({
+        "type": "buy",
+        "message": message
+    })
+
+    state["pending_notification"] = None
+
     save_state(state)
 
-    send_pending_notification(state)
     print("BUY通知送信・仮想ポジション開始")
 
 
