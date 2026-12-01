@@ -1,0 +1,68 @@
+name: USDJPY FX Monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+concurrency:
+  group: usdjpy-fx-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout main repository
+        uses: actions/checkout@v4
+
+      - name: Checkout private state repository
+        uses: actions/checkout@v4
+        with:
+          repository: ynagai82-debug/usdjpy-fx-private-state
+          token: ${{ secrets.STATE_REPO_TOKEN }}
+          path: private-state
+
+      - name: Restore state files
+        run: |
+          mkdir -p data
+          if [ -d private-state/data ]; then
+            cp -a private-state/data/. data/
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run FX monitor
+        env:
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_USER_ID: ${{ secrets.LINE_USER_ID }}
+        run: python src/fx_monitor.py
+
+      - name: Save state files
+        if: always()
+        env:
+          STATE_REPO_TOKEN: ${{ secrets.STATE_REPO_TOKEN }}
+        run: |
+          if [ -d data ]; then
+            cd private-state
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            mkdir -p data
+            cp -a ../data/. data/
+            git add data
+            if ! git diff --cached --quiet; then
+              git commit -m "Update USDJPY virtual trading state"
+              git push
+            fi
+          fi
