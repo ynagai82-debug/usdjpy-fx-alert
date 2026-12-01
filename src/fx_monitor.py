@@ -265,8 +265,6 @@ def main():
     print("最新確定足:", latest["Time"])
     print("データ経過分:", round(age_minutes, 1))
 
-    if age_minutes < 0 or age_minutes > 15:
-        raise RuntimeError("データが古いため判定を中止します")
 
     # Stochastic 14,3,3
     lowest_low = df["Low"].rolling(14).min()
@@ -407,6 +405,9 @@ def main():
         state['last_processed_time'] = signal_time
         save_state(state)
         return
+
+    if age_minutes < 0 or age_minutes > 15:
+        raise RuntimeError("データが古いため新規BUY判定を中止します")
 
     buy_signal = (
         latest["K"] > latest["D"]
