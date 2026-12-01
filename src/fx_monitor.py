@@ -436,7 +436,7 @@ def main():
             })
             state["pending_notification"] = None
 
-                        save_state(state)
+            save_state(state)
 
             print("仮想決済:", reason)
             print("損益:", f"{profit:+,.0f}円")
