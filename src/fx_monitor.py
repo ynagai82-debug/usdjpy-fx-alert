@@ -147,14 +147,14 @@ def send_pending_notification(state):
 
     state["pending_notifications"] = queue
 
-    # 日本時間08:00〜15:59のみ送信
-    if not (8 <= now.hour < 16):
+    # 日本時間08:00〜21:59のみ送信
+    if not (8 <= now.hour < 22):
         save_state(state)
         print("通知時間外のためLINE送信を保留します")
         return
 
-    # 月100通まで、1回の監視につき最大1通
-    if queue and count < 100:
+    # 月180通まで、1回の監視につき最大1通
+    if queue and count < 180:
 
         notification = queue[0]
         message = notification["message"]
@@ -170,10 +170,10 @@ def send_pending_notification(state):
 
         save_state(state)
 
-        print("LINE送信成功:", count, "/ 100")
+        print("LINE送信成功:", count, "/ 180")
 
-    if count >= 100:
-        print("月間LINE送信上限100通に到達しました")
+    if count >= 180:
+        print("月間LINE送信上限180通に到達しました")
 
     save_state(state)
 
