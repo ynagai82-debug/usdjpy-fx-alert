@@ -153,8 +153,8 @@ def send_pending_notification(state):
         print("通知時間外のためLINE送信を保留します")
         return
 
-    # 月180通まで、1回の監視につき最大1通
-    if queue and count < 180:
+    # 月200通まで、1回の監視につき最大1通
+    if queue and count < 200:
 
         notification = queue[0]
         message = notification["message"]
@@ -170,10 +170,10 @@ def send_pending_notification(state):
 
         save_state(state)
 
-        print("LINE送信成功:", count, "/ 180")
+        print("LINE送信成功:", count, "/ 200")
 
-    if count >= 180:
-        print("月間LINE送信上限180通に到達しました")
+    if count >= 200:
+        print("月間LINE送信上限200通に到達しました")
 
     save_state(state)
 
