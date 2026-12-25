@@ -28,7 +28,6 @@ TRADE_LOG = Path("data/virtual_trades.csv")
 CHANNEL_ACCESS_TOKEN = os.getenv("LINE_CHANNEL_ACCESS_TOKEN")
 USER_ID = os.getenv("LINE_USER_ID")
 
-
 # ===== LINE通知 =====
 
 def send_line_message(message):
@@ -64,8 +63,10 @@ def send_line_message(message):
     )
 
     print("LINE HTTP STATUS:", response.status_code)
-    response.raise_for_status()
+    print("LINE RESPONSE BODY:", response.text)
+    print("LINE RETRY AFTER:", response.headers.get("Retry-After"))
 
+    response.raise_for_status()
 
 # ===== 状態の読み込み・保存 =====
 
