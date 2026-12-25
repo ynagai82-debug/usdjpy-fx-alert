@@ -160,12 +160,26 @@ def send_pending_notification(state):
         notification = queue[0]
         message = notification["message"]
 
-        send_line_message(message)
+        try:
+            send_line_message(message)
+
+        except requests.exceptions.HTTPError as e:
+
+            if e.response is not None and e.response.status_code == 429:
+                print("LINE月間上限到達。通知送信を停止します")
+
+                state["line_monthly_count"] = 200
+                state["pending_notifications"] = queue
+
+                save_state(state)
+                return
+
+            raise
 
         # 送信成功後にキューから削除
         queue.pop(0)
         count += 1
-
+        
         state["pending_notifications"] = queue
         state["line_monthly_count"] = count
 
